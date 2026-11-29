@@ -1,4 +1,5 @@
 import { parseSocials } from './social.js';
+import { cleanTpl, cleanSty, styleVars, TEMPLATE_CSS } from './looks.js';
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,14 +33,17 @@ a { color: inherit; }
 .dir .mlink { display: block; padding: 6px 0; font-size: 15px; text-decoration: none; border-bottom: 1px solid #f0e9df; }
 .dir .mlink:last-child { border-bottom: none; }
 .dir .mlink::before { content: '↗ '; color: #b09a80; }
-.dir .mtag { font-size: 12px; color: #a09484; }
+.dir .mtag { font-size: 12px; color: #6f6252; }
 `;
 
-export function renderMenu(data, origin) {
+export function renderMenu(data, origin, opts) {
+  opts = opts || {};
   const { merchant, categories } = data;
   const c = theme(merchant.theme_color);
+  const tpl = cleanTpl(opts.tpl || merchant.tpl);
+  const sty = cleanSty(opts.sty || merchant.sty);
+  const sample = !!opts.sample;
   const menuUrl = origin + '/m/' + merchant.slug;
-  const qrUrl = 'https://qr.divct.workers.dev/qr?size=280&ecc=M&text=' + encodeURIComponent(menuUrl);
   const jsonMenuUrl = JSON.stringify(menuUrl);
   const desc = merchant.tagline || ('المنيو الإلكترونية لـ ' + merchant.name + ': تصفح الأصناف والأسعار مباشرة من هاتفك، دون تطبيقات.');
   const ogImage = merchant.logo_file_id ? (origin + '/img/logo/' + merchant.id) : (origin + '/logo.png');
@@ -95,7 +99,7 @@ export function renderMenu(data, origin) {
       <div class="items">
         ${cat.items.map(it => `
         <div class="item${it.available ? '' : ' off'}">
-          ${it.has_photo ? `<img class="iph" src="/img/item/${it.id}" alt="" loading="lazy">` : ''}
+          ${it.has_photo ? `<img class="iph" src="${sample ? '/p.svg?n=' + (it.id % 4) : '/img/item/' + it.id}" alt="" loading="lazy">` : ''}
           <div class="item-info">
             <div class="item-name">${esc(it.name)}</div>
             ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ''}
@@ -113,6 +117,7 @@ export function renderMenu(data, origin) {
 <link rel="icon" type="image/png" href="/logo.png">
 <title>${esc(merchant.name)} | المنيو</title>
 <meta name="description" content="${esc(desc)}">
+${sample ? '<meta name="robots" content="noindex">' : ''}
 <link rel="canonical" href="${esc(menuUrl)}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(merchant.name)} | المنيو">
@@ -124,6 +129,8 @@ export function renderMenu(data, origin) {
 <script type="application/ld+json">${ldJson}</script>
 <style>
 ${BASE_CSS}
+${styleVars(sty, c)}
+body { font-family: var(--ff); background: var(--bg); color: var(--tx); }
 .topbar { background: ${c}; color: #fff; padding: 28px 16px 20px; text-align: center; border-radius: 0 0 24px 24px; }
 .logo {
   width: 64px; height: 64px; border-radius: 50%; background: #fff; color: ${c};
@@ -136,59 +143,62 @@ ${BASE_CSS}
 .tagline { font-size: 14px; opacity: .92; }
 .hours { font-size: 12px; opacity: .8; margin-top: 6px; }
 .searchwrap { padding: 12px 20px 0; }
-.q { width: 100%; padding: 11px 14px; border: 1px solid #e3d7c8; border-radius: 999px; font-size: 15px; font-family: inherit; background: #fff; color: #2b2118; }
-.q:focus { outline: 2px solid #7a4a2166; }
+.q { width: 100%; padding: 11px 14px; border: 1px solid var(--bd); border-radius: 999px; font-size: 15px; font-family: inherit; background: var(--cd); color: var(--tx); }
+.q:focus { outline: 2px solid var(--hc); }
 .chips {
-  position: sticky; top: 0; z-index: 10; background: #faf6f0;
+  position: sticky; top: 0; z-index: 10; background: var(--bg);
   display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px;
   scrollbar-width: none;
 }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: 0 0 auto; padding: 8px 16px; border-radius: 999px;
-  background: #fff; border: 1px solid #e5ddd2; text-decoration: none;
+  background: var(--cd); border: 1px solid var(--bd); color: var(--tx); text-decoration: none;
   font-size: 14px; font-weight: 600;
 }
 .chip.active { background: ${c}; color: #fff; border-color: ${c}; }
 .cat { padding: 4px 16px 8px; max-width: 640px; margin: 0 auto; }
-.cat h2 { font-size: 18px; margin: 14px 0 10px; color: ${c}; }
+.cat h2 { font-size: 18px; margin: 14px 0 10px; color: var(--hc); }
 .items { display: flex; flex-direction: column; gap: 10px; }
 .item {
-  background: #fff; border-radius: 14px; padding: 14px 16px;
+  background: var(--cd); border-radius: 14px; padding: 14px 16px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  box-shadow: 0 1px 3px rgba(60,40,20,.06);
+  box-shadow: 0 1px 3px var(--sh);
 }
-.item.off { opacity: .45; }
+.item.off .item-name { text-decoration: line-through; }
+.item.off .item-name, .item.off .price, .item.off .item-desc { color: var(--mu); }
 .item-name { font-size: 16px; font-weight: 600; }
-.item-desc { font-size: 13px; color: #7d7268; margin-top: 3px; }
+.item-desc { font-size: 13px; color: var(--ds); margin-top: 3px; }
 .price {
-  flex: 0 0 auto; font-weight: 700; font-size: 15px; color: ${c};
-  background: ${c}14; padding: 6px 12px; border-radius: 999px;
+  flex: 0 0 auto; font-weight: 700; font-size: 15px; color: var(--hc);
+  background: var(--pb); padding: 6px 12px; border-radius: 999px;
 }
 .share { max-width: 640px; margin: 26px auto 0; padding: 0 16px 30px; text-align: center; }
-.share h3 { font-size: 15px; margin-bottom: 12px; color: #6b5c4c; }
+.share h3 { font-size: 15px; margin-bottom: 12px; color: var(--mu); }
 .share img { width: 160px; height: 160px; background: #fff; padding: 8px; border-radius: 16px; box-shadow: 0 1px 4px rgba(60,40,20,.08); }
-.share .link { font-size: 12px; color: #8a7d6f; margin-top: 10px; word-break: break-all; direction: ltr; }
-.footer { text-align: center; padding: 14px; font-size: 12px; color: #a09484; }
-.footer a { color: ${c}; text-decoration: none; font-weight: 600; }
+.share .link { font-size: 12px; color: var(--mu); margin-top: 10px; word-break: break-all; direction: ltr; }
+.footer { text-align: center; padding: 14px; font-size: 12px; color: var(--mu); }
+.footer a { color: var(--hc); text-decoration: none; font-weight: 600; }
 .socials { display: flex; gap: 12px; justify-content: center; margin: 26px auto 0; padding: 0 16px; }
 .socials a { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(60,40,20,.12); text-decoration: none; }
 .wafab { position: fixed; bottom: 18px; left: 18px; z-index: 60; width: 56px; height: 56px; border-radius: 50%; background: #25d366; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.25); text-decoration: none; }
+${TEMPLATE_CSS}
 </style>
 </head>
-<body>
+<body class="t-${tpl} s-${sty}">
 <header class="topbar">
   ${merchant.logo_file_id ? `<img class="logo logo-img" src="/img/logo/${merchant.id}" alt="">` : `<div class="logo">${esc(merchant.logo_letter || merchant.name.charAt(0))}</div>`}
   <h1>${esc(merchant.name)}</h1>
   ${merchant.tagline ? `<div class="tagline">${esc(merchant.tagline)}</div>` : ''}
   ${merchant.hours ? `<div class="hours">🕐 ${esc(merchant.hours)}</div>` : ''}
 </header>
+<main>
 <div class="searchwrap"><input id="q" class="q" type="search" placeholder="ابحث عن صنف…"></div>
 <nav class="chips">${catsNav}</nav>
 ${catsHtml}
 <div class="share">
   <h3>شارك المنيو</h3>
-  <img src="${esc(qrUrl)}" alt="QR المنيو" loading="lazy">
+  <img id="qrimg" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="160" height="160" alt="QR المنيو">
   <div class="link">${esc(menuUrl)}</div>
   <div class="qrdl">
     <button class="qrdl-btn" id="dlPng" type="button">تحميل QR بصيغة PNG ⬇</button>
@@ -211,6 +221,7 @@ ${socialsHtml}
   });
   var url = ${jsonMenuUrl};
   var q = qrcode(0, 'M'); q.addData(url); q.make();
+  document.getElementById('qrimg').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
   function dl(name, href) { var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   document.getElementById('dlPng').onclick = function() {
     var n = q.getModuleCount(), cell = 12, m = 4, size = (n + m * 2) * cell;
@@ -224,6 +235,7 @@ ${socialsHtml}
   };
 })();
 </script>
+</main>
 <footer class="footer">هذا المنيو يعمل على <a href="${esc(origin)}"><img src="/logo.png" alt="" style="width:16px;height:16px;vertical-align:-3px"> فاست مينو</a>، من هاتفك دون برمجيات</footer>
 ${waFab}
 </body>
@@ -265,6 +277,7 @@ export function renderLanding(origin, directory) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" href="/logo.png">
 <title>فاست مينو | منيو QR من هاتفك</title>
+<meta name="google-site-verification" content="RJ9tKtaRZuX53ZyzTto9WYygzJ08rvuwbOWzJlk5lMY" />
 <meta name="description" content="${esc(homeDesc)}">
 <link rel="canonical" href="${esc(origin + '/')}">
 <meta property="og:type" content="website">
@@ -294,6 +307,7 @@ h1 { font-size: 30px; color: #2b2118; margin-bottom: 10px; }
 </style>
 </head>
 <body>
+<main>
 <div class="hero">
   <img class="brand" src="/logo.png" alt="فاست مينو">
   <div class="badge">⚡ فاست مينو</div>
@@ -308,7 +322,8 @@ h1 { font-size: 30px; color: #2b2118; margin-bottom: 10px; }
   <div class="feat"><b>QR جاهز للطباعة</b>اطبعه وضعه على الطاولة أو الواجهة.</div>
 </div>
 ${dirHtml}
-<footer class="footer" style="text-align:center;padding:14px;font-size:12px;color:#a09484;">فاست مينو © 2026</footer>
+</main>
+<footer class="footer" style="text-align:center;padding:14px;font-size:12px;color:#6f6252;">فاست مينو © 2026</footer>
 </body>
 </html>`;
 }
