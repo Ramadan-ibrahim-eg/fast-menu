@@ -1,6 +1,6 @@
 export async function getMenu(db, slug) {
   const merchant = await db.prepare(
-    'SELECT id, slug, name, tagline, logo_letter, logo_file_id, theme_color, hours, listed, whatsapp, socials FROM merchants WHERE slug = ?'
+    'SELECT id, slug, name, tagline, logo_letter, logo_file_id, theme_color, hours, listed, whatsapp, socials, tpl, sty FROM merchants WHERE slug = ?'
   ).bind(slug).first();
   if (!merchant) return null;
   const { results } = await db.prepare(`
