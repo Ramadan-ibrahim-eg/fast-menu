@@ -5,6 +5,7 @@ import { handleMiniApi } from './miniapp-api.js';
 import { renderApp } from './miniapp-page.js';
 import qrJs from './qrcodejs.js';
 import { serveImage } from './images.js';
+import { isTpl, isSty } from './looks.js';
 import { renderLanding, renderMenu, renderNotFound } from './render.js';
 
 const HTML = { 'content-type': 'text/html; charset=utf-8' };
@@ -67,6 +68,25 @@ export default {
         "SELECT m.slug, m.name, m.tagline, m.created_at, m.telegram_user_id, (SELECT COUNT(*) FROM items i WHERE i.merchant_id = m.id) AS items_count FROM merchants m WHERE m.listed = 1 ORDER BY m.created_at DESC, m.id DESC"
       ).all();
       return new Response(renderLanding(url.origin, rows.filter(r => r.items_count > 0)), { headers: HTML });
+    }
+
+    if (path === '/preview') {
+      const q = url.searchParams;
+      const col = /^#[0-9a-fA-F]{6}$/.test(q.get('c') || '') ? q.get('c') : '#7a4a21';
+      const it = (id, name, description, price, available, has_photo) => ({ id, name, description, price, available, has_photo });
+      const data = { merchant: { id: 0, slug: 'sample', name: 'مقهى المثال', tagline: 'قهوة مختصة وحلويات يومية', logo_letter: 'م', logo_file_id: null, theme_color: col, hours: 'يوميا من 8 صباحا حتى 12 مساء', listed: 1, whatsapp: '', socials: '' },
+        categories: [
+          { id: 1, name: 'مشروبات ساخنة', items: [it(1, 'قهوة تركي', 'بن محوج وتحميص وسط', 35, 1, 1), it(2, 'كابتشينو', 'إسبريسو مع حليب مبخر', 55, 1, 1), it(3, 'شاي بالنعناع', '', 25, 0, 0)] },
+          { id: 2, name: 'حلويات', items: [it(4, 'كنافة بالقشطة', 'تقدم ساخنة', 70, 1, 1), it(5, 'تشيز كيك', 'بصوص التوت', 85, 1, 1)] }
+        ] };
+      return new Response(renderMenu(data, url.origin, { tpl: isTpl(q.get('tpl')) ? q.get('tpl') : 'classic', sty: isSty(q.get('sty')) ? q.get('sty') : 'default', sample: true }), { headers: { ...HTML, 'x-robots-tag': 'noindex' } });
+    }
+
+    if (path === '/p.svg') {
+      const n = Number(url.searchParams.get('n')) % 4 || 0;
+      const g = [['#d9a066', '#8a5a2b'], ['#e8c4a0', '#b5651d'], ['#c9a27a', '#6b4423'], ['#f0d9b5', '#a0522d']][n];
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g[0] + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><circle cx="200" cy="150" r="70" fill="#fff" fill-opacity=".35"/></svg>';
+      return new Response(svg, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
     }
 
     const menuMatch = path.match(/^\/m\/([a-z0-9-]+)\/?$/);
