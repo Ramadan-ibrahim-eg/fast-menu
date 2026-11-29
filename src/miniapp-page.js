@@ -1,3 +1,5 @@
+import { TEMPLATES, STYLES } from './looks.js';
+
 export function renderApp() {
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -46,12 +48,13 @@ h3.sec { font-size: 15px; margin: 20px 0 8px; color: #6b5c4c; }
 .picker { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .picker button { flex: 1 1 auto; background: #fff; color: #7a4a21; border: 1px solid #e3d7c8; border-radius: 999px; padding: 9px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
 .picker button.on { background: var(--tc, #7a4a21); color: #fff; border-color: transparent; }
-.privnote { font-size: 12px; color: #a09484; text-align: center; margin-top: 6px; }
+.privnote { font-size: 12px; color: #6f6252; text-align: center; margin-top: 6px; }
 .qrdl { margin-top: 10px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .qrdl-btn { background: #fff; color: #7a4a21; border: 1px solid #e3d7c8; border-radius: 999px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
 </style>
 </head>
 <body>
+<main>
 <div id="loading" class="note">جار تجهيز المنيو… ⏳</div>
 <div id="main" style="display:none">
   <div class="picker" id="picker" style="display:none"></div>
@@ -79,18 +82,21 @@ h3.sec { font-size: 15px; margin: 20px 0 8px; color: #6b5c4c; }
       <label>مواعيد العمل</label><input id="f-hours">
       <label>حرف اللوجو</label><input id="f-letter" maxlength="2">
       <label>اللون الأساسي</label><input type="color" id="f-color">
+      <label>قالب الصفحة</label><div class="picker" id="tplPick"></div>
+      <label>النمط (الألوان والخط)</label><div class="picker" id="styPick"></div>
+      <iframe id="pv" title="معاينة شكل المنيو" loading="lazy" style="width:100%;height:420px;border:1px solid #e3d7c8;border-radius:14px;background:#fff;margin-bottom:6px"></iframe>
       <label>رقم واتساب (زر تواصل عائم في المنيو، اتركه فارغا لإخفائه)</label><input id="f-wa" dir="ltr" placeholder="2015XXXXXXXX">
       <label>انستجرام (رابط)</label><input id="f-ig" dir="ltr" placeholder="instagram.com/...">
       <label>فيسبوك (رابط)</label><input id="f-fb" dir="ltr" placeholder="facebook.com/...">
       <label>تيك توك (رابط)</label><input id="f-tt" dir="ltr" placeholder="tiktok.com/@...">
       <label>إكس / تويتر (رابط)</label><input id="f-x" dir="ltr" placeholder="x.com/...">
       <div style="height:12px"></div>
-      <div style="font-size:12px;color:#a09484;margin-bottom:8px;line-height:1.7">الصور تخضع لإدارة تليجرام ولسنا طرفا في تخزينها؛ دورنا يقتصر على إظهارها أو إخفائها عن صفحاتنا.</div>
+      <div style="font-size:12px;color:#6f6252;margin-bottom:8px;line-height:1.7">الصور تخضع لإدارة تليجرام ولسنا طرفا في تخزينها؛ دورنا يقتصر على إظهارها أو إخفائها عن صفحاتنا.</div>
       <button class="btn btn-mini" id="logoBtn" style="width:100%;padding:12px;margin-bottom:10px">📷 تغيير شعار المحل</button>
       <div id="logoPrev" style="text-align:center;margin-bottom:8px"></div>
       <button class="btn btn-main" id="saveSettings">حفظ الإعدادات</button>
       <div class="privnote" id="levelLine" style="margin-top:10px"></div>
-      <div id="viewsLine" style="font-size:12px;color:#a09484;margin-top:4px"></div>
+      <div id="viewsLine" style="font-size:12px;color:#6f6252;margin-top:4px"></div>
     </div>
 
     <h3 class="sec">الأقسام والأصناف</h3>
@@ -109,6 +115,7 @@ h3.sec { font-size: 15px; margin: 20px 0 8px; color: #6b5c4c; }
 <div class="toast" id="toast"></div>
 <input type="file" id="filePick" accept="image/*" style="display:none">
 
+</main>
 <script src="/qr.js"></script>
 <script>
 var tg = window.Telegram && window.Telegram.WebApp;
@@ -156,6 +163,24 @@ function renderPicker() {
   });
 }
 
+var TPLS = ${JSON.stringify(TEMPLATES.map(t => [t.key, t.name]))};
+var STYS = ${JSON.stringify(STYLES.map(t => [t.key, t.name]))};
+var look = { tpl: 'classic', sty: 'default' };
+function drawLook(save) {
+  function pick(id, list, k) {
+    var el = $(id); el.innerHTML = '';
+    list.forEach(function(p) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = p[1];
+      if (look[k] === p[0]) { b.className = 'on'; b.setAttribute('aria-pressed', 'true'); } else b.setAttribute('aria-pressed', 'false');
+      b.onclick = function() { look[k] = p[0]; drawLook(true); };
+      el.appendChild(b);
+    });
+  }
+  pick('tplPick', TPLS, 'tpl'); pick('styPick', STYS, 'sty');
+  var c = ($('f-color').value || '#7a4a21').replace('#', '%23');
+  $('pv').src = '/preview?tpl=' + look.tpl + '&sty=' + look.sty + '&c=' + c;
+  if (save) api('set_look', { tpl: look.tpl, sty: look.sty }).then(function(j) { if (j.ok) toast('تم حفظ الشكل ✅'); });
+}
 function renderAll() {
   var m = state.merchant;
   document.documentElement.style.setProperty('--tc', m.theme_color || '#7a4a21');
@@ -168,6 +193,8 @@ function renderAll() {
   $('f-hours').value = m.hours || '';
   $('f-letter').value = m.logo_letter || '';
   $('f-color').value = /^#[0-9a-fA-F]{6}$/.test(m.theme_color || '') ? m.theme_color : '#7a4a21';
+  look.tpl = m.tpl || 'classic'; look.sty = m.sty || 'default';
+  drawLook(false);
   $('f-wa').value = m.whatsapp || '';
   var soc = m.socials || {};
   $('f-ig').value = soc.instagram || '';
@@ -183,7 +210,7 @@ function renderAll() {
   $('showQr').style.display = isPriv ? 'none' : '';
   if (isPriv) $('qrbox').classList.remove('open');
 
-  var html = '<div style="font-size:12px;color:#a09484;margin:4px 0 12px;line-height:1.7">' + "الصور تخضع لإدارة تليجرام ولسنا طرفا في تخزينها؛ دورنا يقتصر على إظهارها أو إخفائها عن صفحاتنا. وتظهر نسخة من كل صورة مرفوعة في محادثتك مع البوت." + '</div>';
+  var html = '<div style="font-size:12px;color:#6f6252;margin:4px 0 12px;line-height:1.7">' + "الصور تخضع لإدارة تليجرام ولسنا طرفا في تخزينها؛ دورنا يقتصر على إظهارها أو إخفائها عن صفحاتنا. وتظهر نسخة من كل صورة مرفوعة في محادثتك مع البوت." + '</div>';
   state.categories.forEach(function(cat) {
     var items = state.items.filter(function(i) { return i.category_id === cat.id; });
     html += '<div class="cat-head"><h2>' + esc(cat.name) + '</h2>'
@@ -270,6 +297,7 @@ $('saveCat').onclick = function() {
   if (!name) { toast('اكتب اسم القسم'); return; }
   api('add_category', { name: name }).then(function() { $('f-newcat').value = ''; toast('تمت إضافة القسم ✅'); load(); });
 };
+$('f-color').onchange = function() { drawLook(false); };
 $('toggleSettings').onclick = function() { $('settingsForm').classList.toggle('open'); };
 $('saveSettings').onclick = function() {
   api('update_merchant', { name: $('f-name').value, tagline: $('f-tagline').value, hours: $('f-hours').value, logo_letter: $('f-letter').value, theme_color: $('f-color').value, whatsapp: $('f-wa').value, socials: { instagram: $('f-ig').value, facebook: $('f-fb').value, tiktok: $('f-tt').value, x: $('f-x').value } })
@@ -285,7 +313,7 @@ $('showQr').onclick = function() {
   var box = $('qrbox');
   box.classList.toggle('open');
   if (box.classList.contains('open')) {
-    $('qrimg').src = 'https://qr.divct.workers.dev/qr?size=280&ecc=M&text=' + encodeURIComponent(menuUrl);
+    $('qrimg').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fmQr().createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
   }
 };
 
