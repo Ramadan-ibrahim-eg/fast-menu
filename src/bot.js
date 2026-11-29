@@ -804,4 +804,4 @@ async function finishAddItem(env, chatId, userId, messageId, st, desc) {
   const text = 'تم ✅ أضيف "' + st.name + '" بسعر ' + st.price + ' ج.م. يظهر في المنيو فورا.\n\nلإضافة صورة له: أرسل الصورة ومعها اسمه في التعليق.';
   if (messageId) return edit(env, chatId, messageId, text);
   return tg(env, 'sendMessage', { chat_id: chatId, text: text });
-                                                                                                                                                      }
+}
