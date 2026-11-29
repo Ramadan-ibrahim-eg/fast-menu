@@ -1,3 +1,4 @@
+import { cleanTpl, cleanSty, isTpl, isSty } from './looks.js';
 import { sendPhotoToChat } from './images.js';
 import { cleanText } from './sanitize.js';
 import { cleanWhatsApp, cleanSocial, parseSocials } from './social.js';
@@ -74,7 +75,14 @@ export async function handleMiniApi(env, request) {
   if (a === 'state') {
     const { results: cats } = await env.DB.prepare('SELECT id, name, sort FROM categories WHERE merchant_id = ? ORDER BY sort, id').bind(mid).all();
     const { results: items } = await env.DB.prepare('SELECT id, category_id, name, description, price, available, sort, photo_file_id FROM items WHERE merchant_id = ? ORDER BY sort, id').bind(mid).all();
-    return json({ merchant: { id: merchant.id, slug: merchant.slug, name: merchant.name, has_logo: merchant.logo_file_id ? 1 : 0, tagline: merchant.tagline, hours: merchant.hours, logo_letter: merchant.logo_letter, theme_color: merchant.theme_color, listed: merchant.listed ? 1 : 0, views: merchant.views || 0, whatsapp: merchant.whatsapp || '', socials: parseSocials(merchant.socials) }, menus: mine.map(m => ({ slug: m.slug, name: m.name, listed: m.listed ? 1 : 0 })), level_name: levelName, categories: cats, items });
+    return json({ merchant: { id: merchant.id, slug: merchant.slug, name: merchant.name, has_logo: merchant.logo_file_id ? 1 : 0, tagline: merchant.tagline, hours: merchant.hours, logo_letter: merchant.logo_letter, theme_color: merchant.theme_color, tpl: cleanTpl(merchant.tpl), sty: cleanSty(merchant.sty), listed: merchant.listed ? 1 : 0, views: merchant.views || 0, whatsapp: merchant.whatsapp || '', socials: parseSocials(merchant.socials) }, menus: mine.map(m => ({ slug: m.slug, name: m.name, listed: m.listed ? 1 : 0 })), level_name: levelName, categories: cats, items });
+  }
+
+  if (a === 'set_look') {
+    const tpl = isTpl(body.tpl) ? body.tpl : cleanTpl(merchant.tpl);
+    const sty = isSty(body.sty) ? body.sty : cleanSty(merchant.sty);
+    await env.DB.prepare('UPDATE merchants SET tpl = ?, sty = ? WHERE id = ?').bind(tpl, sty, mid).run();
+    return json({ ok: true, tpl, sty });
   }
 
   if (a === 'update_merchant') {
