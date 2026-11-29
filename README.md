@@ -1,13 +1,11 @@
-# fast-menu
+# Fast Menu
 
-QR-code menus for cafes and restaurants in Egypt. The customer scans a QR code and sees an always-updated menu in the browser; the merchant edits items and prices in seconds from a Telegram bot or a Telegram Mini App. Open source, built on Cloudflare Workers + D1, free tier only.
+QR-code menus for cafes and restaurants in Egypt. The customer scans a QR code and opens the menu in the browser. The merchant edits items and prices from a Telegram bot or a Telegram Mini App.
 
-- `src`: the `www` worker source — landing page, public menu pages (`/m/<slug>`), Telegram bot webhook, Telegram Mini App (`/app` + `/api/miniapp`), and an image proxy for Telegram-hosted photos.
+Live: https://www.fast-menu.workers.dev
 
-Only the source files are published here. Deploy configuration, database schema and secrets are not included.
+It runs on Cloudflare Workers with a D1 database. The interface is Arabic (right to left).
 
-Features: Arabic RTL interface, per-menu theme color, item photos stored as Telegram file_ids, floating WhatsApp button and social links per menu, printable QR codes, SEO (sitemap, JSON-LD), and merchant plan levels.
+This repository holds only this description. The source code is not published.
 
-## License
-
-MIT. See [LICENSE](LICENSE).
+Built by Ramadan Ibrahim: https://www.ramadan-ibrahim.workers.dev
