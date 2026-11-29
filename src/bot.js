@@ -1,3 +1,4 @@
+import { TEMPLATES, STYLES, isTpl, isSty, cleanTpl, cleanSty } from './looks.js';
 import { tg, appUrl, menuUrl } from './telegram.js';
 import { cleanText } from './sanitize.js';
 import { cleanWhatsApp, cleanSocial, parseSocials } from './social.js';
@@ -474,6 +475,7 @@ async function flowStep(env, chatId, userId, st, messageId) {
       [{ text: 'اسم المحل', callback_data: 's:name' }, { text: 'الوصف المختصر', callback_data: 's:tagline' }],
       [{ text: 'مواعيد العمل', callback_data: 's:hours' }, { text: 'لون المنيو', callback_data: 's:color' }],
       [{ text: 'زر واتساب 🟢', callback_data: 's:wa' }, { text: 'روابط التواصل 🔗', callback_data: 's:soc' }],
+        [{ text: 'شكل الصفحة 🎨', callback_data: 's:look' }],
       [{ text: 'إلغاء ✖️', callback_data: 'x' }]
     ] };
     return say('إعدادات "' + m.name + '".\nماذا تريد أن تغير؟', kb);
@@ -661,8 +663,23 @@ async function handleCallback(env, cq) {
 
   if (data.startsWith('s:') && st.flow === 'settings' && st.step === 'field') {
     const field = data.slice(2);
-    const m = await env.DB.prepare('SELECT id, name, tagline, hours, theme_color, whatsapp, socials FROM merchants WHERE id = ?').bind(st.mid).first();
+    const m = await env.DB.prepare('SELECT id, slug, name, tagline, hours, theme_color, whatsapp, socials, tpl, sty FROM merchants WHERE id = ?').bind(st.mid).first();
     if (!m) { await clearState(env, userId); return edit(env, chatId, messageId, 'المنيو غير موجود.'); }
+    if (field === 'look' || field.startsWith('tp-') || field.startsWith('sy-')) {
+      let tpl = cleanTpl(m.tpl), sty = cleanSty(m.sty);
+      if (field.startsWith('tp-') && isTpl(field.slice(3))) tpl = field.slice(3);
+      if (field.startsWith('sy-') && isSty(field.slice(3))) sty = field.slice(3);
+      if (tpl !== cleanTpl(m.tpl) || sty !== cleanSty(m.sty)) await env.DB.prepare('UPDATE merchants SET tpl = ?, sty = ? WHERE id = ?').bind(tpl, sty, st.mid).run();
+      const mk = (arr, cur, pre) => arr.map(x => ({ text: (x.key === cur ? '✓ ' : '') + x.name, callback_data: 's:' + pre + x.key }));
+      const col = /^#[0-9a-fA-F]{6}$/.test(m.theme_color || '') ? m.theme_color : '#7a4a21';
+      const kb = { inline_keyboard: [].concat(
+        mk(TEMPLATES, tpl, 'tp-').map(b => [b]),
+        [mk(STYLES, sty, 'sy-').slice(0, 4), mk(STYLES, sty, 'sy-').slice(4)],
+        [[{ text: 'معاينة الشكل 👁', url: 'https://www.fast-menu.workers.dev/preview?tpl=' + tpl + '&sty=' + sty + '&c=' + encodeURIComponent(col) }],
+         [{ text: 'رجوع ↩', callback_data: 's:back' }]]
+      ) };
+      return edit(env, chatId, messageId, 'شكل صفحة "' + m.name + '".\nاختر القالب ثم النمط؛ يحفظ الاختيار فورا ويظهر في المنيو.', kb);
+    }
     if (field === 'soc') {
       const soc = parseSocials(m.socials);
       const mark = p => soc[p] ? ' ✓' : '';
@@ -678,6 +695,7 @@ async function handleCallback(env, cq) {
         [{ text: 'اسم المحل', callback_data: 's:name' }, { text: 'الوصف المختصر', callback_data: 's:tagline' }],
         [{ text: 'مواعيد العمل', callback_data: 's:hours' }, { text: 'لون المنيو', callback_data: 's:color' }],
         [{ text: 'زر واتساب 🟢', callback_data: 's:wa' }, { text: 'روابط التواصل 🔗', callback_data: 's:soc' }],
+        [{ text: 'شكل الصفحة 🎨', callback_data: 's:look' }],
         [{ text: 'إلغاء ✖️', callback_data: 'x' }]
       ] };
       return edit(env, chatId, messageId, 'إعدادات "' + m.name + '".\nماذا تريد أن تغير؟', kb);
